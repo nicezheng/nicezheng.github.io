@@ -108,7 +108,8 @@ class PaperPublishingTest < Minitest::Test
     pubs = html(File.join(output, "publications.html"))
     assert pubs.at_css("#recent-preprints #sample-paper"), "self-hosted preprints must appear in Recent Preprints"
     assert_nil pubs.at_css("#selected-papers #sample-paper")
-    assert_equal "18", pubs.at_css("#recent-preprints ol")["start"], "adding a hosted preprint must increase the total automatically"
+    expected_count = YAML.safe_load_file(File.join(@repo, "_data/publications.yml")).length + 1
+    assert_equal expected_count.to_s, pubs.at_css("#recent-preprints ol")["start"], "adding a hosted preprint must increase the total automatically"
     assert_equal "14", pubs.at_css("#selected-papers ol")["start"], "selected papers must continue the same countdown"
     assert_equal @metadata["title"], pubs.at_css("#sample-paper h3").text.strip
     assert_empty pubs.css("#sample-paper h3 a"), "hosted paper titles should be plain text like other publications"
@@ -172,7 +173,8 @@ class PaperPublishingTest < Minitest::Test
     end
     publications = html(File.join(build(@repo), "publications.html"))
     assert_equal %w[z-newest a-middle m-oldest], publications.css(".hosted-paper").map { |row| row["id"] }
-    assert_equal "20", publications.at_css("#recent-preprints ol")["start"]
+    expected_count = YAML.safe_load_file(File.join(@repo, "_data/publications.yml")).length + 3
+    assert_equal expected_count.to_s, publications.at_css("#recent-preprints ol")["start"]
     assert_equal "14", publications.at_css("#selected-papers ol")["start"]
   end
 

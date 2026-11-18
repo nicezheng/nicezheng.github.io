@@ -1,3 +1,28 @@
+- id: chlcast-chlorophyll-forecasting
+  title: An AI-enabled high-resolution chlorophyll-a forecasting model that outperforms the operational global biogeochemical system
+  authors:
+    - name: Yong Jiang
+      self: false
+    - name: Zheng Jiang
+      self: true
+    - name: Gaowei Zhang
+      self: false
+    - name: Suixiang Shi
+      self: false
+    - name: Zengzhou Hao
+      self: false
+    - name: Chi Zhang
+      self: false
+    - name: Wei Wang
+      self: false
+  venue: Preprint
+  year: 2026
+  links:
+    - label: Paper
+      url: https://arxiv.org/abs/2611.17704
+  tags:
+    - AI4OceanScience
+
 - id: verify-unverifiable-platform
   title: "Verify the Unverifiable: A Platform for AI in Unverifiable Decision Scenarios"
   authors:

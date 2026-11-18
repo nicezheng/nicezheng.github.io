@@ -10,7 +10,7 @@ class SiteAcceptanceTest < Minitest::Test
   EXPECTED_TAG_COUNTS = {
     "AI Behavior" => 4,
     "Social Computing" => 7,
-    "AI4OceanScience" => 3,
+    "AI4OceanScience" => 4,
     "AI4Geography" => 5,
     "Other" => 2
   }.freeze
@@ -82,10 +82,10 @@ class SiteAcceptanceTest < Minitest::Test
     assert_equal 2, data("education").length
     assert_equal 5, data("awards").length
     assert_path_exists File.join(ROOT, "_data", "services.yml")
-    assert_equal 6, data("services").length
+    assert_equal 7, data("services").length
     assert_equal 4, data("teaching").length
     assert_equal 2, data("research").length
-    assert_equal 17, data("publications").length
+    assert_equal 18, data("publications").length
   end
 
   def test_publication_schema_links_and_filter_counts
@@ -179,7 +179,12 @@ class SiteAcceptanceTest < Minitest::Test
     assert_includes normalized_tex, "Zheng Jiang"
     assert_includes normalized_tex, "RESEARCH INTERESTS"
     assert_includes normalized_tex, "PUBLICATIONS"
-    data("publications").each { |publication| assert_includes normalized_tex, publication.fetch("title") }
+    # The CV is maintained independently; adding a website preprint need not
+    # rewrite the existing PDF. Every selected CV paper must still be in the catalog.
+    cv_titles = normalized_tex.scan(/\\pubitem\{([^}]*)\}/).flatten
+    refute_empty cv_titles
+    publication_titles = data("publications").map { |publication| publication.fetch("title") }
+    cv_titles.each { |title| assert_includes publication_titles, title }
     value_atlas = data("publications").find { |publication| publication.fetch("id") == "value-atlas-ai" }
     assert_equal "Preprint", value_atlas.fetch("venue")
     value_atlas_entry = tex.split("\\pubitem{The Value Atlas of AI:", 2).last.split("\\pubitem", 2).first
@@ -300,7 +305,7 @@ class SiteAcceptanceTest < Minitest::Test
     %w[About Research\ Agenda Publications Teaching].each { |label| assert_includes home, label }
     assert_includes home, 'aria-expanded="false"'
     assert_includes home, "Show all activities"
-    assert_equal 17, publications.scan('class="publication-item"').length
+    assert_equal data("publications").length, publications.scan('class="publication-item"').length
     publication_document = Nokogiri::HTML5(publications)
     assert_empty publication_document.css(".publication-filters, .filter-button, [data-filter-status]")
     assert_empty publication_document.css(".publication-item[hidden], .publication-item[data-tags]")
@@ -317,7 +322,7 @@ class SiteAcceptanceTest < Minitest::Test
     assert_equal ["Recent Preprints", "Selected Papers"], document.css(".publication-section > h2").map(&:text)
     preprints = document.css("#recent-preprints .publication-item").map { |item| item["id"] }
     selected = document.css("#selected-papers .publication-item").map { |item| item["id"] }
-    %w[value-atlas-ai paradox-being-seen ocean-parameters-review].each { |id| assert_includes preprints, id }
+    %w[chlcast-chlorophyll-forecasting value-atlas-ai paradox-being-seen ocean-parameters-review].each { |id| assert_includes preprints, id }
     %w[sstode human-llm-unverifiable-decisions ocean-heat-extremes-warning heterogeneous-se-research].each { |id| assert_includes selected, id }
     assert_empty preprints & selected
     assert_equal expected_publication_ids.sort, (preprints + selected).sort
@@ -340,6 +345,27 @@ class SiteAcceptanceTest < Minitest::Test
     assert_equal expected_publication_ids.length.downto(1).to_a, numbers
   end
 
+  def test_chlcast_preprint_preserves_manuscript_authors_year_and_paper_link
+    publication = data("publications").find { |entry| entry.fetch("id") == "chlcast-chlorophyll-forecasting" }
+    refute_nil publication
+    assert_equal "An AI-enabled high-resolution chlorophyll-a forecasting model that outperforms the operational global biogeochemical system", publication.fetch("title")
+    # Author order follows the manuscript body supplied by the author, rather
+    # than the differing order in arXiv's abstract-page metadata.
+    assert_equal ["Yong Jiang", "Zheng Jiang", "Gaowei Zhang", "Suixiang Shi", "Zengzhou Hao", "Chi Zhang", "Wei Wang"], publication.fetch("authors").map { |author| author.fetch("name") }
+    assert_equal ["Zheng Jiang"], publication.fetch("authors").select { |author| author.fetch("self") }.map { |author| author.fetch("name") }
+    assert_equal "Preprint", publication.fetch("venue")
+    assert_equal 2026, publication.fetch("year")
+
+    document = Nokogiri::HTML5(File.read(File.join(ROOT, "_site", "publications.html"), encoding: "UTF-8"))
+    item = document.at_css("#recent-preprints #chlcast-chlorophyll-forecasting")
+    refute_nil item
+    assert_equal "Preprint, 2026", item.at_css(".publication-venue").text.strip
+    assert_equal "Zheng Jiang", item.at_css(".self-author").text
+    assert_equal ["[Paper]"], item.css(".resource-link").map { |link| link.text.strip }
+    assert_equal "https://arxiv.org/abs/2611.17704", item.at_css(".resource-link")["href"]
+    assert_empty item.css("h3 a, .publication-tags")
+  end
+
   def test_homepage_services_and_publication_venue_links_are_rendered
     home = Nokogiri::HTML5(File.read(File.join(ROOT, "_site", "index.html"), encoding: "UTF-8"))
     publications = Nokogiri::HTML5(File.read(File.join(ROOT, "_site", "publications.html"), encoding: "UTF-8"))
@@ -348,6 +374,14 @@ class SiteAcceptanceTest < Minitest::Test
     assert_equal 2, home.css("li.service-item").length
     assert_includes home.text, "Program Committee"
     assert_includes home.text, "Reviewer"
+    committee = home.css("li.service-item").find { |item| item.at_css("strong")&.text == "Program Committee" }
+    refute_nil committee
+    chase = committee.css("a").find { |link| link.text == "CHASE 2027" }
+    refute_nil chase
+    assert_equal "https://conf.researchr.org/home/chase-2027", chase["href"]
+    assert_equal "_blank", chase["target"]
+    assert_includes chase["rel"].split, "noopener"
+    assert_includes chase["rel"].split, "noreferrer"
 
     formal_venue_count = data("publications").count { |publication| publication.fetch("venue") != "Preprint" }
     assert_equal formal_venue_count, publications.css("a.publication-venue-link").length
