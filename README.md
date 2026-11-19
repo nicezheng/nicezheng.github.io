@@ -171,6 +171,15 @@ its private `metadata.yml`. Packaging preserves this optional HTTPS link and
 renders the same GitHub icon and `[Code]` label in Publications and on the abstract
 page. Omit the field when no code link is available.
 
+When an existing hosted manuscript has an arXiv or other preferred public version,
+add `paper_url: https://...` to its private `metadata.yml` and its published
+`_data/hosted_papers/<id>.yml`. Publications will use that URL for `[Paper]`;
+the abstract page also offers it first and retains the local PDF as an archive.
+Packaging preserves this HTTPS URL and uses it in the generated BibTeX citation.
+Keep the existing paper directory and first-posted dates unchanged so old URLs
+and the local PDF's Scholar metadata remain valid. Do not add a duplicate entry
+to `_data/publications.yml`.
+
 For local previews, `display_year: 2026` shows `Preprint, 2026` in Publications
 without inventing a first-publication date or changing Scholar citation dates.
 After release, the list uses the actual first-publication year instead.

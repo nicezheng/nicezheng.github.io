@@ -43,17 +43,18 @@ module PaperPackage
       raise ArgumentError, "display_order must be a positive integer" unless order.is_a?(Integer) && order.positive?
       data["display_order"] = order
     end
-    if raw["code_url"]
-      code_url = text(raw["code_url"], "code URL")
+    { "code_url" => "Code", "paper_url" => "Paper" }.each do |field, label|
+      next unless raw[field]
+      url = text(raw[field], "#{label} URL")
       begin
-        code_uri = URI.parse(code_url)
+        uri = URI.parse(url)
       rescue URI::InvalidURIError
-        raise ArgumentError, "Code URL must be a valid HTTPS URL"
+        raise ArgumentError, "#{label} URL must be a valid HTTPS URL"
       end
-      unless code_uri.is_a?(URI::HTTPS) && code_uri.host && !code_uri.host.empty? && !code_uri.userinfo
-        raise ArgumentError, "Code URL must use HTTPS without embedded credentials"
+      unless uri.is_a?(URI::HTTPS) && uri.host && !uri.host.empty? && !uri.userinfo
+        raise ArgumentError, "#{label} URL must use HTTPS without embedded credentials"
       end
-      data["code_url"] = code_url
+      data[field] = url
     end
     data
   end
@@ -77,7 +78,7 @@ module PaperPackage
     fields = {
       "title" => "{#{bib_escape(data.fetch('title'))}}",
       "author" => data.fetch("authors").map { |author| bib_escape(author.fetch("name")) }.join(" and "),
-      "note" => "Preprint", "url" => url
+      "note" => "Preprint", "url" => data["paper_url"] || url
     }
     fields["year"] = data["publication_date"][0, 4] if data["publication_date"]
     "@misc{#{data.fetch('id')},\n" + fields.map { |key, value| "  #{key} = {#{value}}" }.join(",\n") + "\n}\n"

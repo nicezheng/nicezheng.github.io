@@ -150,6 +150,40 @@ class PaperPublishingTest < Minitest::Test
     end
   end
 
+  def test_external_paper_url_takes_priority_without_removing_the_local_copy
+    @metadata["paper_url"] = "https://arxiv.org/abs/2611.23264"
+    write_input
+    run_package("release")
+    output = build(@repo, baseurl: "/demo")
+    publications = html(File.join(output, "publications.html"))
+    item = publications.at_css("#sample-paper")
+    assert_equal ["[Paper]"], item.css(".resource-link").map { |link| link.text.strip }
+    assert_empty item.css("h3 a")
+    page = html(File.join(output, "papers/sample-paper/index.html"))
+    [item.at_css(".resource-link"), page.at_css("[data-paper-primary]")].each do |link|
+      refute_nil link, "the primary version must be available from both pages"
+      assert_equal "https://arxiv.org/abs/2611.23264", link["href"]
+      assert_equal "_blank", link["target"]
+      assert_includes link["rel"].split, "noopener"
+      assert_includes link["rel"].split, "noreferrer"
+    end
+    assert_equal "https://arxiv.org/abs/2611.23264", page.at_css(".paper-citation a")["href"]
+    assert_equal "/demo/papers/sample-paper/paper.pdf", page.at_css("[data-paper-pdf]")["href"]
+    assert_equal "https://nicezheng.github.io/demo/papers/sample-paper/paper.pdf", page.at_css('meta[name="citation_pdf_url"]')["content"]
+    assert_equal File.binread(File.join(@input, "paper.pdf")), File.binread(File.join(output, "papers/sample-paper/paper.pdf"))
+    assert_includes File.read(File.join(output, "papers/sample-paper/citation.bib")), "url = {https://arxiv.org/abs/2611.23264}"
+  end
+
+  def test_rejects_unsafe_paper_urls_before_packaging
+    ["javascript:alert(1)", "http://arxiv.org/abs/2611.23264", "https://user:password@arxiv.org/abs/2611.23264", "not a URL"].each do |url|
+      @metadata["paper_url"] = url
+      write_input
+      out, err, status = package("preview")
+      refute status.success?, "should reject unsafe paper URL: #{url}"
+      assert_match(/paper|HTTPS/i, out + err)
+    end
+  end
+
   def test_preview_displays_supplied_year_without_assigning_a_publication_date
     @metadata["display_year"] = 2026
     write_input
