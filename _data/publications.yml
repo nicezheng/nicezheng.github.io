@@ -1,3 +1,29 @@
+- id: extreme-ocean-bench
+  title: "ExtremeOceanBench: Benchmarking Global Ocean Forecasting Models Under Extreme Events"
+  authors:
+    - name: Ziyue Jiang
+      self: false
+    - name: Zheng Jiang
+      self: true
+    - name: Wei Wang
+      self: false
+    - name: Gaowei Zhang
+      self: false
+    - name: Zengzhou Hao
+      self: false
+    - name: Chi Zhang
+      self: false
+  venue: AAAI 2027 · AI for Social Impact
+  venue_url: https://aaai.org/conference/aaai/aaai-27/aisi-call/
+  year: 2027
+  links:
+    - label: Paper
+      url: https://arxiv.org/abs/2612.26048
+    - label: Code
+      url: https://github.com/ziyuejiang80/ExtremeOceanBench
+  tags:
+    - AI4OceanScience
+
 - id: chlcast-chlorophyll-forecasting
   title: An AI-enabled high-resolution chlorophyll-a forecasting model that outperforms the operational global biogeochemical system
   authors:

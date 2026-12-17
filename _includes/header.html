@@ -7,7 +7,10 @@
     </button>
     <nav class="site-nav" id="site-navigation" aria-label="Primary navigation">
       <a {% if page.url == '/' or page.url == '/index.html' %}class="is-active" aria-current="page"{% endif %} href="{{ '/' | relative_url }}">About</a>
-      <a {% if page.url == '/research-agenda.html' %}class="is-active" aria-current="page"{% endif %} href="{{ '/research-agenda.html' | relative_url }}">Research Agenda</a>
+      {% assign agenda = site.pages | where: "url", "/research-agenda.html" | first %}
+      {% if agenda %}
+        <a {% if page.url == agenda.url %}class="is-active" aria-current="page"{% endif %} href="{{ agenda.url | relative_url }}">{{ agenda.title | escape }}</a>
+      {% endif %}
       <a {% if page.url == '/publications.html' %}class="is-active" aria-current="page"{% endif %} href="{{ '/publications.html' | relative_url }}">Publications</a>
       <a {% if page.url == '/teaching.html' %}class="is-active" aria-current="page"{% endif %} href="{{ '/teaching.html' | relative_url }}">Teaching</a>
     </nav>

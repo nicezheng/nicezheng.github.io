@@ -3,14 +3,15 @@ require "nokogiri"
 require "open3"
 require "yaml"
 require "liquid"
+require "tmpdir"
 
 class SiteAcceptanceTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
-  EXPECTED_ROUTES = %w[index.html research-agenda.html publications.html teaching.html].freeze
+  EXPECTED_ROUTES = %w[index.html publications.html teaching.html].freeze
   EXPECTED_TAG_COUNTS = {
     "AI Behavior" => 4,
     "Social Computing" => 7,
-    "AI4OceanScience" => 4,
+    "AI4OceanScience" => 5,
     "AI4Geography" => 5,
     "Other" => 2
   }.freeze
@@ -78,14 +79,14 @@ class SiteAcceptanceTest < Minitest::Test
   end
 
   def test_all_resume_content_is_present
-    assert_equal 12, data("activities").length
+    assert_equal 14, data("activities").length
     assert_equal 2, data("education").length
     assert_equal 5, data("awards").length
     assert_path_exists File.join(ROOT, "_data", "services.yml")
     assert_equal 7, data("services").length
     assert_equal 4, data("teaching").length
     assert_equal 2, data("research").length
-    assert_equal 18, data("publications").length
+    assert_equal 19, data("publications").length
   end
 
   def test_publication_schema_links_and_filter_counts
@@ -132,8 +133,24 @@ class SiteAcceptanceTest < Minitest::Test
     end
   end
 
-  def test_research_directions_render_the_selected_roadmaps_accessibly
-    research = Nokogiri::HTML5(File.read(File.join(ROOT, "_site", "research-agenda.html"), encoding: "UTF-8"))
+  def test_research_agenda_is_hidden_from_public_build_and_navigation
+    refute_path_exists File.join(ROOT, "_site", "research-agenda.html")
+    Dir.glob(File.join(ROOT, "_site", "**", "*.html")).each do |path|
+      page = Nokogiri::HTML5(File.read(path, encoding: "UTF-8"))
+      assert_equal %w[About Publications Teaching], page.css("#site-navigation a").map(&:text), path
+      assert_empty page.css('a[href*="research-agenda.html"]'), path
+    end
+  end
+
+  def test_unpublished_preview_preserves_research_directions_and_roadmaps
+    research = Dir.mktmpdir("agenda-preview-") do |target|
+      out, err, status = Open3.capture3("bundle", "exec", "jekyll", "build", "--unpublished", "--destination", target, chdir: ROOT)
+      assert status.success?, "Agenda preview failed: #{out}#{err}"
+      Nokogiri::HTML5(File.read(File.join(target, "research-agenda.html"), encoding: "UTF-8"))
+    end
+    assert_equal "Research Agenda", research.at_css('#site-navigation a[aria-current="page"]')&.text
+    assert_empty research.css(".eyebrow, .research-card")
+    refute_includes research.text, "My work connects social computing, human–AI decision-making, and AI for science through four complementary research directions."
     expected_roadmaps = {
       "human-ai-decision-making" => "/assets/images/research-roadmaps/human-ai-open-source.png",
       "llm-values-ai-orientalism" => "/assets/images/research-roadmaps/ai-orientalism-pluralistic-ai.png",
@@ -302,7 +319,6 @@ class SiteAcceptanceTest < Minitest::Test
     home = File.read(File.join(ROOT, "_site", "index.html"), encoding: "UTF-8")
     publications = File.read(File.join(ROOT, "_site", "publications.html"), encoding: "UTF-8")
 
-    %w[About Research\ Agenda Publications Teaching].each { |label| assert_includes home, label }
     assert_includes home, 'aria-expanded="false"'
     assert_includes home, "Show all activities"
     assert_equal data("publications").length, publications.scan('class="publication-item"').length
@@ -315,6 +331,34 @@ class SiteAcceptanceTest < Minitest::Test
     activity_list = home_document.at_css("[data-activity-list]")
     refute_nil activity_list["id"], "activity list needs an id for aria-controls"
     assert_equal activity_list["id"], activity_toggle["aria-controls"]
+  end
+
+  def test_latest_activities_link_to_extreme_ocean_bench_and_the_workshop
+    home = Nokogiri::HTML5(File.read(File.join(ROOT, "_site", "index.html"), encoding: "UTF-8"))
+    visible = home.css(".activity-item:not([data-extra])")
+    assert_equal 5, visible.size
+    paper, workshop = visible.first(2)
+    assert_equal "Dec. 2026", paper.at_css("time").text
+    assert_includes paper.text, "AAAI 2027"
+    assert_includes paper.text, "ExtremeOceanBench"
+    assert_includes paper.css("a").map { |a| a["href"] }, "https://arxiv.org/abs/2612.26048"
+    assert_equal "Nov. 2026", workshop.at_css("time").text
+    assert_includes workshop.text, "Social Computing Workshop 2026"
+    assert_includes workshop.text, "Guangzhou"
+    assert_equal "https://www.sophiehsqq.com/Social_Computing_Workshop_2026.html#registration", workshop.at_css("a")["href"]
+  end
+
+  def test_extreme_ocean_bench_is_listed_once_with_paper_and_code_as_a_selected_paper
+    page = Nokogiri::HTML5(File.read(File.join(ROOT, "_site", "publications.html"), encoding: "UTF-8"))
+    assert_equal 1, page.css(".publication-item h3").count { |h| h.text.start_with?("ExtremeOceanBench:") }
+    item = page.at_css("#selected-papers .publication-item")
+    assert_equal "ExtremeOceanBench: Benchmarking Global Ocean Forecasting Models Under Extreme Events", item.at_css("h3").text
+    assert_equal "Ziyue Jiang, Zheng Jiang, Wei Wang, Gaowei Zhang, Zengzhou Hao, Chi Zhang", item.at_css(".publication-authors").text.strip
+    assert_equal ["Zheng Jiang"], item.css(".self-author").map(&:text)
+    assert_equal "AAAI 2027 · AI for Social Impact", item.at_css(".publication-venue").text.strip
+    assert_equal "https://aaai.org/conference/aaai/aaai-27/aisi-call/", item.at_css(".publication-venue-link")["href"]
+    assert_equal [["[Paper]", "https://arxiv.org/abs/2612.26048"], ["[Code]", "https://github.com/ziyuejiang80/ExtremeOceanBench"]],
+                 item.css(".resource-link").map { |link| [link.text.strip, link["href"]] }
   end
 
   def test_publications_separate_preprints_from_selected_papers_without_platform_labels
@@ -394,17 +438,15 @@ class SiteAcceptanceTest < Minitest::Test
 
   def test_reference_style_uses_clean_headings_compact_lists_and_real_icons
     home = Nokogiri::HTML5(File.read(File.join(ROOT, "_site", "index.html"), encoding: "UTF-8"))
-    research = Nokogiri::HTML5(File.read(File.join(ROOT, "_site", "research-agenda.html"), encoding: "UTF-8"))
     publications = Nokogiri::HTML5(File.read(File.join(ROOT, "_site", "publications.html"), encoding: "UTF-8"))
     teaching = Nokogiri::HTML5(File.read(File.join(ROOT, "_site", "teaching.html"), encoding: "UTF-8"))
 
-    [research, publications, teaching].each do |document|
+    [publications, teaching].each do |document|
       assert_empty document.css(".eyebrow"), "inner pages should use the clean reference-site heading"
     end
 
     refute_includes publications.text, "Publications are listed in reverse chronological order."
     refute_includes teaching.text, "Teaching assistant experience at Beijing University of Posts and Telecommunications."
-    refute_includes research.text, "My work connects social computing, human–AI decision-making, and AI for science through four complementary research directions."
 
     assert publications.at_css("ol.publication-list"), "publications should use the reference site's compact ordered-list structure"
     assert_empty publications.css(".publication-tags"), "publication categories should not be displayed"
@@ -413,9 +455,6 @@ class SiteAcceptanceTest < Minitest::Test
 
     assert teaching.at_css("ul.teaching-list"), "teaching should use a compact semantic list"
     assert_equal 4, teaching.css("li.teaching-item").length
-    assert_equal 2, research.css("section.research-direction").length
-    assert_equal 4, research.css("section.research-topic").length
-    assert_empty research.css(".research-card"), "research directions should not look like elevated cards"
 
     assert_empty home.css(".social-mark"), "letter badges should be replaced by the reference SVG icons"
     home.css(".social-link").each do |link|
@@ -435,7 +474,7 @@ class SiteAcceptanceTest < Minitest::Test
     home = Nokogiri::HTML5(File.read(File.join(ROOT, "_site", "index.html"), encoding: "UTF-8"))
     publications = Nokogiri::HTML5(File.read(File.join(ROOT, "_site", "publications.html"), encoding: "UTF-8"))
 
-    assert_equal 12, home.css(".activity-item").length
+    assert_equal data("activities").length, home.css(".activity-item").length
     assert_empty home.css(".activity-item[hidden]")
     assert home.at_css("[data-activity-toggle][hidden]"), "activity toggle should start hidden without JavaScript"
     assert_equal expected_publication_ids.sort, publications.css(".publication-item").map { |item| item["id"] }.sort
@@ -454,7 +493,7 @@ class SiteAcceptanceTest < Minitest::Test
   def test_sitemap_lists_only_public_pages_and_released_papers
     document = Nokogiri::XML(File.read(File.join(ROOT, "_site", "sitemap.xml"))) { |config| config.strict.nonet }
     origin = "https://nicezheng.github.io"
-    expected = %w[/ /research-agenda.html /publications.html /teaching.html].map { |path| origin + path }
+    expected = %w[/ /publications.html /teaching.html].map { |path| origin + path }
     Dir.glob(File.join(ROOT, "_data/hosted_papers/*.yml")).each do |path|
       paper = YAML.safe_load_file(path)
       expected << "#{origin}/papers/#{paper.fetch('id')}/" unless paper["preview"]

@@ -54,9 +54,11 @@ Already tracked files must also be removed from the Git index with `git rm --cac
 to stop future uploads while preserving their local copies. This does not erase
 copies from older commits.
 
-The sitemap should contain the four public site pages plus released paper abstract
-pages, never development notes. Acceptance tests check this boundary and confirm
-that only the selected roadmap images are included in the build.
+Research Agenda is hidden: `published: false` in `research-agenda.html` removes
+the page from the build, navigation and sitemap. Remove that line to restore
+it, or preview it locally with `bundle exec jekyll serve --unpublished`.
+The sitemap currently lists About, Publications, Teaching and released paper
+abstract pages. The four roadmap images remain available at their existing URLs.
 
 ## Homepage visitor counter
 

@@ -110,7 +110,7 @@ class PaperPublishingTest < Minitest::Test
     assert_nil pubs.at_css("#selected-papers #sample-paper")
     expected_count = YAML.safe_load_file(File.join(@repo, "_data/publications.yml")).length + 1
     assert_equal expected_count.to_s, pubs.at_css("#recent-preprints ol")["start"], "adding a hosted preprint must increase the total automatically"
-    assert_equal "14", pubs.at_css("#selected-papers ol")["start"], "selected papers must continue the same countdown"
+    assert_equal "15", pubs.at_css("#selected-papers ol")["start"], "selected papers must continue the same countdown"
     assert_equal @metadata["title"], pubs.at_css("#sample-paper h3").text.strip
     assert_empty pubs.css("#sample-paper h3 a"), "hosted paper titles should be plain text like other publications"
     assert_equal ["[Paper]"], pubs.css("#sample-paper .resource-link").map { |link| link.text.strip }, "show the PDF directly without a separate Abstract link"
@@ -209,7 +209,7 @@ class PaperPublishingTest < Minitest::Test
     assert_equal %w[z-newest a-middle m-oldest], publications.css(".hosted-paper").map { |row| row["id"] }
     expected_count = YAML.safe_load_file(File.join(@repo, "_data/publications.yml")).length + 3
     assert_equal expected_count.to_s, publications.at_css("#recent-preprints ol")["start"]
-    assert_equal "14", publications.at_css("#selected-papers ol")["start"]
+    assert_equal "15", publications.at_css("#selected-papers ol")["start"]
   end
 
   def test_rejects_invalid_display_year_or_order_before_packaging
